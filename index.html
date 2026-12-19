@@ -1,0 +1,1862 @@
+<!DOCTYPE html>
+<html lang="bg">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>КРБ & Практика на КС — Картов изглед</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+  <header>
+    <div class="brand">
+      <span style="font-size:1.35rem;">⚖️</span>
+      <div>
+        <h1 id="brandTitle">КРБ & Практика на КС</h1>
+        <span id="brandSubtitle">Публично право • Професионален правен справочник</span>
+      </div>
+    </div>
+
+    <div class="controls">
+      <input type="text" id="quickJumpInput" class="quick-jump" placeholder="Чл. № (Enter)"
+        title="Въведи номер на член (напр. 120 или 130а) и натисни Enter" />
+
+      <div class="search-box">
+        <input type="text" id="searchInput" placeholder="Търси текст, к.д. №, решение..." />
+      </div>
+
+      <label class="toggle-label" id="onlyWithDecisionsWrap">
+        <input type="checkbox" id="onlyWithDecisions" />
+        <span id="onlyWithDecisionsLabel">Само с практика на КС</span>
+      </label>
+
+      <button class="btn btn-accent dev-only" id="openConstModalBtn">📜 Текст на закона</button>
+      <button class="btn dev-only" id="openDecModalBtn">⚖️ JSON Решения</button>
+      <button class="btn" id="exportNotesBtn" title="Експорт на работните бележки и любимите">💾 Бележки</button>
+      <button class="btn" id="themeToggle" title="Смени тема">🌙</button>
+    </div>
+  </header>
+
+  <main class="stage-container">
+    <div class="stage-grid">
+      <!-- Горна лента подравнена точно над левия и десния ъгъл на картата -->
+      <div class="view-toolbar">
+        <div class="toolbar-left">
+          <button class="chapters-btn laws-btn" id="lawsDrawerBtn" onclick="openLawsDrawer()"
+            title="Избери законодателна уредба (Публично, Наказателно, Гражданско)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3v18"></path>
+              <path d="M5 7h14"></path>
+              <path d="M3 14l2-7 2 7a2 2 0 0 1-4 0z"></path>
+              <path d="M17 14l2-7 2 7a2 2 0 0 1-4 0z"></path>
+              <path d="M8 21h8"></path>
+            </svg>
+            <span id="lawsBtnLabel">Закони</span>
+            <span class="toolbar-law-pill" id="activeLawPill">КРБ</span>
+          </button>
+
+          <div class="segmented-control" role="tablist" aria-label="Режим на преглед">
+            <button class="seg-btn active" id="btnViewSingle" onclick="setViewMode('single')" title="Една карта"
+              aria-label="Една карта">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="4" y="4" width="16" height="16" rx="2.5"></rect>
+                <line x1="8" y1="9" x2="16" y2="9"></line>
+                <line x1="8" y1="13" x2="14" y2="13"></line>
+              </svg>
+            </button>
+            <button class="seg-btn" id="btnViewList" onclick="setViewMode('list')" title="Списък от карти"
+              aria-label="Списък от карти">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="4" y="3" width="16" height="7" rx="1.8"></rect>
+                <rect x="4" y="14" width="16" height="7" rx="1.8"></rect>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="toolbar-right">
+          <button class="fav-filter-btn" id="favFilterBtn" onclick="toggleOnlyFavorites()"
+            title="Покажи само любимите членове за текущия закон" aria-pressed="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon
+                points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2">
+              </polygon>
+            </svg>
+            <span>Любими</span>
+            <span class="fav-count-badge" id="favCountBadge">0</span>
+          </button>
+
+          <button class="chapters-btn" id="chaptersDrawerBtn" onclick="openChaptersDrawer()"
+            title="Избери глава от текущия закон">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+            </svg>
+            <span id="chaptersBtnLabel">Глави</span>
+            <span class="chapter-active-dot"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Стрелка Назад (в колона 1) -->
+      <button class="nav-arrow nav-arrow-left" id="navArrowPrev" onclick="prevCard()"
+        title="Предишен член (←)">‹</button>
+
+      <!-- Централна колона за картите (в колона 2) -->
+      <div class="stage-center" id="cardsStage"></div>
+
+      <!-- Стрелка Напред (в колона 3) -->
+      <button class="nav-arrow nav-arrow-right" id="navArrowNext" onclick="nextCard()"
+        title="Следващ член (→)">›</button>
+    </div>
+  </main>
+
+  <!-- Лек тъмен фон + Странична лента (за Закони отляво; за Съдебна практика и Глави отдясно) -->
+  <div class="drawer-backdrop" id="drawerBackdrop" onclick="closeSideDrawer()"></div>
+  <aside class="side-drawer" id="sideDrawer" aria-hidden="true"></aside>
+
+  <!-- Модал (DEV_MODE): Импорт / Копиране на текст на закон -->
+  <div class="modal-overlay" id="constModal" onclick="handleBackdropClick(event, 'constModal')">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="constModalTitle">📜 Текст / JSON на нормативен акт</h2>
+        <button class="icon-btn" onclick="closeModal('constModal')">✕ Затвори</button>
+      </div>
+      <p class="modal-desc" id="constModalDesc">
+        Постави актуалния консолидиран текст на закона (от <strong>lex.bg</strong> или <strong>parliament.bg</strong>).
+        Парсерът автоматично ще структурира части, глави, раздели, членове и алинеи.
+      </p>
+      <textarea id="constRawInput" class="modal-textarea"
+        placeholder="Постави тук целия текст на нормативния акт..."></textarea>
+      <div class="modal-footer">
+        <button class="action-btn" id="resetConstBtn">Върни вградения файл</button>
+        <button class="action-btn" id="copyConstJsonBtn" title="Копира структурирания текст като чист JSON">{ } Копирай
+          като JSON</button>
+        <button class="action-btn" id="copyConstJsBtn">📋 Копирай като JS масив</button>
+        <button class="action-btn primary" id="parseConstBtn">⚡ Парсирай и запази</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модал (DEV_MODE): Добавяне на нов закон в категория -->
+  <div class="modal-overlay" id="addLawModal" onclick="handleBackdropClick(event, 'addLawModal')">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>➕ Добави нов нормативен акт</h2>
+        <button class="icon-btn" onclick="closeModal('addLawModal')">✕ Затвори</button>
+      </div>
+      <p class="modal-desc">
+        Добави закон или кодекс в избрания правен отрасъл. Можеш да поставиш текста веднага или да копираш парсирания
+        JSON.
+      </p>
+      <div class="form-field">
+        <label for="newLawCategory">Правен отрасъл</label>
+        <select id="newLawCategory" class="form-select">
+          <option value="pp">ПУБЛИЧНО право</option>
+          <option value="np">НАКАЗАТЕЛНО право</option>
+          <option value="gp">ГРАЖДАНСКО право</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <div class="form-field">
+          <label for="newLawShort">Съкращение</label>
+          <input type="text" id="newLawShort" class="form-input" placeholder="напр. ЗДвП" maxlength="16" />
+        </div>
+        <div class="form-field">
+          <label for="newLawName">Пълно наименование</label>
+          <input type="text" id="newLawName" class="form-input" placeholder="напр. Закон за движението по пътищата" />
+        </div>
+      </div>
+      <div class="form-field">
+        <label for="newLawRawText">Текст на закона (по избор)</label>
+        <textarea id="newLawRawText" class="modal-textarea" style="min-height:140px; margin-bottom:0;"
+          placeholder="Постави текста тук, за да бъде парсиран автоматично..."></textarea>
+      </div>
+      <div class="modal-footer" style="margin-top:14px;">
+        <button class="action-btn" onclick="closeModal('addLawModal')">Отказ</button>
+        <button class="action-btn" id="copyNewLawJsonBtn" title="Парсира поставения текст и го копира като чист JSON">{
+          } Копирай като JSON</button>
+        <button class="action-btn primary" id="saveNewLawBtn">✓ Добави закона</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модал (DEV_MODE): Импорт на JSON с решения -->
+  <div class="modal-overlay" id="decModal" onclick="handleBackdropClick(event, 'decModal')">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="decModalTitle">⚖️ Зареждане на JSON с решения</h2>
+        <button class="icon-btn" onclick="closeModal('decModal')">✕ Затвори</button>
+      </div>
+      <p class="modal-desc" id="decModalDesc">
+        Постави генерирания JSON код с решения (запазва се локално за текущия закон).
+      </p>
+      <textarea id="decRawInput" class="modal-textarea"
+        placeholder='{ "metadata": { ... }, "articles": [ ... ] }'></textarea>
+      <div class="modal-footer">
+        <button class="action-btn" id="resetDecBtn">Върни вградения JSON</button>
+        <button class="action-btn primary" id="saveDecBtn">✓ Зареди решенията</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="manifest.js"></script>
+
+  <script>
+    // =========================================================================
+    // 1. РЕЖИМ НА ПРИЛОЖЕНИЕТО
+    // =========================================================================
+    // При false скрива всички бутони за импорт/добавяне/копиране на JSON
+    // (чист справочник за крайни потребители). Смени на true при подготовка на данни.
+    const DEV_MODE = false;
+
+    const MANIFEST = window.LEGAL_MANIFEST || { categories: [], laws: [], practice: [] };
+    const LAW_CATEGORIES = MANIFEST.categories || [];
+    const BUILTIN_LAWS = MANIFEST.laws || [];
+    const MANIFEST_PRACTICE = MANIFEST.practice || [];
+
+    // =========================================================================
+    // 2. СЪСТОЯНИЕ И ЛОКАЛНО СЪХРАНЕНИЕ
+    // =========================================================================
+    const KEYS = {
+      CONST: "krb_pro_constitution_v1",
+      DECISIONS: "krb_pro_decisions_v1",
+      NOTES: "krb_pro_notes_v1",
+      THEME: "krb_pro_theme_v1",
+      VIEW: "krb_pro_view_mode_v1",
+      ACTIVE_LAW: "krb_pro_active_law_v1",
+      CUSTOM_LAWS: "krb_pro_custom_laws_v1",
+      LAW_CHAPTERS: "krb_pro_law_chapters_v1",
+      LAW_DECISIONS: "krb_pro_law_decisions_v1",
+      NOTES_BY_LAW: "krb_pro_notes_by_law_v1",
+      FAVORITES: "krb_pro_favorites_by_law_v1"
+    };
+
+    function loadStoredJson(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch {
+        return fallback;
+      }
+    }
+
+    function emptyDecisionsJson(lawName) {
+      return {
+        metadata: { title: lawName ? `Решения — ${lawName}` : "Съдебна практика" },
+        articles: []
+      };
+    }
+
+    let state = {
+      // Локални потребителски данни (обратно съвместими със старите krb_pro_* ключове)
+      notes: loadStoredJson(KEYS.NOTES, {}),
+      notesByLaw: loadStoredJson(KEYS.NOTES_BY_LAW, {}),
+      favoritesByLaw: loadStoredJson(KEYS.FAVORITES, {}), // { [lawId]: [articleId, ...] }
+
+      // DEV_MODE override-и (активни само при DEV_MODE = true)
+      customLaws: DEV_MODE ? loadStoredJson(KEYS.CUSTOM_LAWS, []) : [],
+      lawChaptersOverrides: DEV_MODE ? loadStoredJson(KEYS.LAW_CHAPTERS, {}) : {},
+      lawDecisionsOverrides: DEV_MODE ? loadStoredJson(KEYS.LAW_DECISIONS, {}) : {},
+      krbConstOverride: DEV_MODE ? loadStoredJson(KEYS.CONST, null) : null,
+      krbDecisionsOverride: DEV_MODE ? loadStoredJson(KEYS.DECISIONS, null) : null,
+
+      // Динамично заредени закони и съдебна практика (кеш в паметта)
+      scriptPromises: {},
+      loadingLawId: null,
+      loadError: null,
+
+      activeLawId: localStorage.getItem(KEYS.ACTIVE_LAW) || "krb",
+      drawerLawCategory: "pp",
+      importTargetLawId: "krb",
+
+      theme: localStorage.getItem(KEYS.THEME) || "light",
+      viewMode: localStorage.getItem(KEYS.VIEW) || "single", // "single" | "list"
+      currentIndex: 0,
+      animDir: "fade", // "next" | "prev" | "fade"
+      searchQuery: "",
+      chapterFilter: "all",
+      onlyWithDecisions: false,
+      onlyFavorites: false,
+      highlightedArticleId: null
+    };
+
+    // =========================================================================
+    // 3. ДИНАМИЧНО ЗАРЕЖДАНЕ (LAZY LOADING) НА ЗАКОНИ И ПРАКТИКА
+    // Работи без CORS грешки както през file://, така и през http:// / https://
+    // =========================================================================
+    function loadScriptOnce(src) {
+      if (state.scriptPromises[src]) return state.scriptPromises[src];
+
+      const promise = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = src;
+        script.async = true;
+        script.onload = () => resolve(src);
+        script.onerror = () => {
+          delete state.scriptPromises[src];
+          reject(new Error(`Неуспешно зареждане на файл: ${src}`));
+        };
+        document.head.appendChild(script);
+      });
+
+      state.scriptPromises[src] = promise;
+      return promise;
+    }
+
+    function getPracticeEntriesForLaw(lawId) {
+      return MANIFEST_PRACTICE.filter(p => p.lawId === lawId);
+    }
+
+    function isLawInMemory(lawId) {
+      if (DEV_MODE) {
+        if (lawId === "krb" && state.krbConstOverride) return true;
+        if (state.lawChaptersOverrides[lawId]) return true;
+      }
+      const entry = window.LAW_REGISTRY && window.LAW_REGISTRY[lawId];
+      return Boolean(entry && Array.isArray(entry.chapters));
+    }
+
+    function ensureLawLoaded(lawId) {
+      const law = getLawById(lawId);
+      const tasks = [];
+
+      if (!isLawInMemory(law.id) && law.file) {
+        tasks.push(loadScriptOnce(law.file));
+      }
+
+      const practiceEntries = getPracticeEntriesForLaw(law.id);
+      practiceEntries.forEach(pr => {
+        if (!window.PRACTICE_REGISTRY || !window.PRACTICE_REGISTRY[pr.id]) {
+          tasks.push(loadScriptOnce(pr.file));
+        }
+      });
+
+      if (tasks.length === 0) return Promise.resolve();
+      return Promise.all(tasks);
+    }
+
+    // Помощни функции за закони и отрасли
+    function getAllLaws() {
+      return [...BUILTIN_LAWS, ...state.customLaws];
+    }
+
+    function getLawById(lawId) {
+      return getAllLaws().find(l => l.id === lawId) || BUILTIN_LAWS[0];
+    }
+
+    function getCategoryMeta(catId) {
+      return LAW_CATEGORIES.find(c => c.id === catId) || LAW_CATEGORIES[0];
+    }
+
+    function getActiveLaw() {
+      const found = getAllLaws().find(l => l.id === state.activeLawId);
+      if (!found) {
+        state.activeLawId = BUILTIN_LAWS[0].id;
+        localStorage.setItem(KEYS.ACTIVE_LAW, state.activeLawId);
+        return BUILTIN_LAWS[0];
+      }
+      return found;
+    }
+
+    function getChaptersForLaw(lawId) {
+      if (DEV_MODE) {
+        if (lawId === "krb" && state.krbConstOverride) return state.krbConstOverride;
+        if (state.lawChaptersOverrides[lawId]) return state.lawChaptersOverrides[lawId];
+      }
+      const entry = window.LAW_REGISTRY && window.LAW_REGISTRY[lawId];
+      return entry && Array.isArray(entry.chapters) ? entry.chapters : [];
+    }
+
+    function setChaptersForLaw(lawId, chapters) {
+      if (lawId === "krb") {
+        state.krbConstOverride = chapters;
+        localStorage.setItem(KEYS.CONST, JSON.stringify(chapters));
+      } else {
+        state.lawChaptersOverrides[lawId] = chapters;
+        localStorage.setItem(KEYS.LAW_CHAPTERS, JSON.stringify(state.lawChaptersOverrides));
+      }
+    }
+
+    function getActiveChapters() {
+      return getChaptersForLaw(getActiveLaw().id);
+    }
+
+    // Обединява практиката от всички съдилища (КС, ВКС, ВАС...), закачени към даден закон
+    function getDecisionsForLaw(lawId) {
+      if (DEV_MODE) {
+        if (lawId === "krb" && state.krbDecisionsOverride) return state.krbDecisionsOverride;
+        if (state.lawDecisionsOverrides[lawId]) return state.lawDecisionsOverrides[lawId];
+      }
+
+      const entries = getPracticeEntriesForLaw(lawId);
+      if (entries.length === 0) return emptyDecisionsJson(getLawById(lawId).abbr);
+
+      const mergedByArticle = new Map();
+      const courts = [];
+
+      entries.forEach(prMeta => {
+        const reg = window.PRACTICE_REGISTRY && window.PRACTICE_REGISTRY[prMeta.id];
+        if (!reg || !Array.isArray(reg.articles)) return;
+        const court = (reg.meta && reg.meta.court) || prMeta.court || "";
+        if (court && !courts.includes(court)) courts.push(court);
+
+        reg.articles.forEach(artObj => {
+          if (!mergedByArticle.has(artObj.articleId)) {
+            mergedByArticle.set(artObj.articleId, {
+              articleId: artObj.articleId,
+              article: artObj.article,
+              decisions: []
+            });
+          }
+          const bucket = mergedByArticle.get(artObj.articleId);
+          (artObj.decisions || []).forEach(d => {
+            bucket.decisions.push({
+              ...d,
+              court: d.court || court,
+              practiceId: prMeta.id,
+              practiceTitle: (reg.meta && reg.meta.title) || prMeta.title
+            });
+          });
+        });
+      });
+
+      return {
+        metadata: {
+          title: courts.length > 0 ? `Съдебна практика (${courts.join(", ")})` : "Съдебна практика",
+          courts
+        },
+        articles: [...mergedByArticle.values()]
+      };
+    }
+
+    function setDecisionsForLaw(lawId, parsedJson) {
+      if (lawId === "krb") {
+        state.krbDecisionsOverride = parsedJson;
+        localStorage.setItem(KEYS.DECISIONS, JSON.stringify(parsedJson));
+      } else {
+        state.lawDecisionsOverrides[lawId] = parsedJson;
+        localStorage.setItem(KEYS.LAW_DECISIONS, JSON.stringify(state.lawDecisionsOverrides));
+      }
+    }
+
+    function getActiveDecisions() {
+      return getDecisionsForLaw(getActiveLaw().id);
+    }
+
+    function hasPracticeForLaw(lawId) {
+      if (DEV_MODE) {
+        if (lawId === "krb" && state.krbDecisionsOverride) {
+          return (state.krbDecisionsOverride.articles || []).some(a => a.decisions && a.decisions.length > 0);
+        }
+        if (state.lawDecisionsOverrides[lawId]) {
+          return (state.lawDecisionsOverrides[lawId].articles || []).some(a => a.decisions && a.decisions.length > 0);
+        }
+      }
+      return getPracticeEntriesForLaw(lawId).length > 0;
+    }
+
+    function getCourtsForLaw(lawId) {
+      const courts = [];
+      getPracticeEntriesForLaw(lawId).forEach(pr => {
+        if (pr.court && !courts.includes(pr.court)) courts.push(pr.court);
+      });
+      return courts;
+    }
+
+    function countArticlesInLaw(lawId) {
+      if (isLawInMemory(lawId)) {
+        return getChaptersForLaw(lawId).reduce((acc, ch) => acc + (ch.articles ? ch.articles.length : 0), 0);
+      }
+      const law = getLawById(lawId);
+      return law.articleCount || 0;
+    }
+
+    function countDecisionsInLaw(lawId) {
+      if (DEV_MODE && (lawId === "krb" ? state.krbDecisionsOverride : state.lawDecisionsOverrides[lawId])) {
+        const dec = getDecisionsForLaw(lawId);
+        return (dec.articles || []).reduce((acc, a) => acc + (a.decisions ? a.decisions.length : 0), 0);
+      }
+      return getPracticeEntriesForLaw(lawId).reduce((sum, pr) => {
+        const reg = window.PRACTICE_REGISTRY && window.PRACTICE_REGISTRY[pr.id];
+        if (reg && Array.isArray(reg.articles)) {
+          return sum + reg.articles.reduce((a, art) => a + (art.decisions ? art.decisions.length : 0), 0);
+        }
+        return sum + (pr.decisionCount || 0);
+      }, 0);
+    }
+
+    // Бележки за конкретен закон (съвместими със стария krb_pro_notes_v1)
+    function getNotesMapForLaw(lawId) {
+      if (lawId === "krb") return state.notes || {};
+      return state.notesByLaw[lawId] || {};
+    }
+
+    function getNoteForArticle(articleId, lawId = getActiveLaw().id) {
+      return getNotesMapForLaw(lawId)[articleId] || "";
+    }
+
+    function setNoteForArticle(articleId, text, lawId = getActiveLaw().id) {
+      if (lawId === "krb") {
+        state.notes[articleId] = text;
+        localStorage.setItem(KEYS.NOTES, JSON.stringify(state.notes));
+      } else {
+        if (!state.notesByLaw[lawId]) state.notesByLaw[lawId] = {};
+        state.notesByLaw[lawId][articleId] = text;
+        localStorage.setItem(KEYS.NOTES_BY_LAW, JSON.stringify(state.notesByLaw));
+      }
+    }
+
+    // Любими членове — изолирани строго за конкретен закон
+    function getFavoritesForLaw(lawId) {
+      const list = state.favoritesByLaw[lawId];
+      return Array.isArray(list) ? list : [];
+    }
+
+    function isFavorite(articleId, lawId = getActiveLaw().id) {
+      return getFavoritesForLaw(lawId).includes(articleId);
+    }
+
+    function getActiveFavoritesCount() {
+      const activeLaw = getActiveLaw();
+      const favIds = getFavoritesForLaw(activeLaw.id);
+      if (favIds.length === 0) return 0;
+      if (!isLawInMemory(activeLaw.id)) return favIds.length;
+      const existingIds = new Set();
+      getChaptersForLaw(activeLaw.id).forEach(ch => ch.articles.forEach(a => existingIds.add(a.id)));
+      return favIds.filter(id => existingIds.has(id)).length;
+    }
+
+    const CYR_MAP = { "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ж": "zh", "з": "z", "и": "i" };
+    function normalizeArticleId(numStr) {
+      const cleaned = String(numStr).trim().toLowerCase().replace(/^чл\.\s*/i, "").replace(/\.$/, "");
+      return "art-" + cleaned.replace(/[а-я]/g, ch => CYR_MAP[ch] || ch);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function matchesParagraph(decParagraph, paraNum) {
+      if (!decParagraph || paraNum === null) return false;
+      if (/^ал\./i.test(decParagraph.trim())) {
+        const beforePoint = decParagraph.split(/т\.|изр\./i)[0];
+        const allAlNums = (beforePoint.match(/\d+/g) || []).map(Number);
+        return allAlNums.includes(paraNum);
+      }
+      const m = decParagraph.match(/ал\.\s*(\d+)/i);
+      return m ? Number(m[1]) === paraNum : false;
+    }
+
+    function getDecisionsEntryForArticle(articleId) {
+      return (getActiveDecisions().articles || []).find(a => a.articleId === articleId) || null;
+    }
+
+    function getAllLinkedArticlesForDecision(decisionText, caseNumber, court) {
+      const list = [];
+      (getActiveDecisions().articles || []).forEach(artObj => {
+        artObj.decisions.forEach((d, idx) => {
+          if (d.decision === decisionText && d.caseNumber === caseNumber && (!court || d.court === court)) {
+            list.push({ articleId: artObj.articleId, article: artObj.article, paragraph: d.paragraph, index: idx });
+          }
+        });
+      });
+      return list;
+    }
+
+    function getFilteredDeck() {
+      const q = state.searchQuery.trim().toLowerCase();
+      const activeLaw = getActiveLaw();
+      const favSet = new Set(getFavoritesForLaw(activeLaw.id));
+      const deck = [];
+
+      getActiveChapters().forEach(chapter => {
+        if (state.chapterFilter !== "all" && state.chapterFilter !== chapter.chapterId) return;
+
+        chapter.articles.forEach(article => {
+          if (state.onlyFavorites && !favSet.has(article.id)) return;
+
+          const decEntry = getDecisionsEntryForArticle(article.id);
+          const hasDec = decEntry && decEntry.decisions.length > 0;
+          if (state.onlyWithDecisions && !hasDec) return;
+
+          if (q) {
+            const artText = (article.number + " " + article.paragraphs.map(p => p.text).join(" ")).toLowerCase();
+            const matchArt = artText.includes(q);
+            const matchDec = decEntry ? decEntry.decisions.some(d =>
+              (d.decision + " " + d.caseNumber + " " + d.ruling + " " + (d.paragraph || "") + " " + (d.court || "")).toLowerCase().includes(q)
+            ) : false;
+            if (!matchArt && !matchDec) return;
+          }
+
+          deck.push({
+            chapterId: chapter.chapterId,
+            chapterTitle: chapter.chapterTitle,
+            article
+          });
+        });
+      });
+
+      return deck;
+    }
+
+    // Нормализиране на стар activeLawId
+    if (!getAllLaws().some(l => l.id === state.activeLawId)) {
+      state.activeLawId = BUILTIN_LAWS[0].id;
+      localStorage.setItem(KEYS.ACTIVE_LAW, state.activeLawId);
+    }
+    state.drawerLawCategory = getActiveLaw().category;
+
+    // =========================================================================
+    // 4. ПАРСЕР ЗА ТЕКСТ НА ЗАКОНИ (използва се при DEV_MODE = true)
+    // =========================================================================
+    function parseLawText(rawText, fallbackTitle = "НОРМАТИВЕН АКТ") {
+      const lines = rawText.replace(/\r\n/g, "\n").split("\n");
+      const chapters = [];
+      let currentChapter = { chapterId: "ch-1", chapterTitle: fallbackTitle, articles: [] };
+      let currentArticle = null;
+      let articleBuffer = [];
+      let chapterCounter = 0;
+      const seenIds = new Set();
+
+      const headingRe = /^(Глава\s+[а-яА-ЯIVXLCDM\d]+|Раздел\s+[IVXLCDM\dа-яА-Я]+|ДЯЛ\s+[а-яА-ЯIVXLCDM\d]+|ЧАСТ\s+[а-яА-ЯIVXLCDM\d]+|ДОПЪЛНИТЕЛНИ\s+РАЗПОРЕДБИ|ПРЕХОДНИ\s+И\s+ЗАКЛЮЧИТЕЛНИ\s+РАЗПОРЕДБИ|ПРЕХОДНИ\s+РАЗПОРЕДБИ|ЗАКЛЮЧИТЕЛНИ\s+РАЗПОРЕДБИ)/i;
+
+      function cleanHeadingText(text) {
+        return text.replace(/\.{2,}/g, ".").replace(/\s+/g, " ").trim();
+      }
+
+      function stripLexUiNoise(text) {
+        return text
+          .replace(/(?:Препратки\s+от\s+статии|Препратки\s+от\s+практики|Препратки\s+от\s+процедури|Сравнителни\s+таблици)+/gi, "")
+          .replace(/\s*Бележки\s*$/i, "")
+          .replace(/\s+/g, " ")
+          .trim();
+      }
+
+      function isLikelyHeadingSubtitle(nextLine) {
+        if (!nextLine) return false;
+        if (/^(Чл\.|§|\(|Препратки|Бележки|Сравнителни)/i.test(nextLine)) return false;
+        if (headingRe.test(nextLine)) return false;
+        if (nextLine === nextLine.toUpperCase() && nextLine.length >= 3) return true;
+        if (nextLine.length <= 140 && !/[.;]$/.test(nextLine)) return true;
+        return false;
+      }
+
+      function flushArticle() {
+        if (!currentArticle) return;
+        const body = stripLexUiNoise(articleBuffer.join(" ").replace(/\s+/g, " ").trim());
+        const paragraphs = [];
+        const matches = [...body.matchAll(/(?:^|\s)\((\d+)\)\s*/g)];
+
+        if (matches.length === 0) {
+          if (body) paragraphs.push({ num: null, text: body });
+        } else {
+          const prefix = body.slice(0, matches[0].index).trim();
+          for (let i = 0; i < matches.length; i++) {
+            const m = matches[i];
+            const start = m.index + m[0].length;
+            const end = i + 1 < matches.length ? matches[i + 1].index : body.length;
+            let text = body.slice(start, end).trim();
+            if (i === 0 && prefix) text = prefix + " " + text;
+            paragraphs.push({ num: Number(m[1]), text });
+          }
+        }
+        let id = currentArticle.id;
+        if (seenIds.has(id)) {
+          let suffix = 2;
+          while (seenIds.has(`${id}-${suffix}`)) suffix++;
+          id = `${id}-${suffix}`;
+        }
+        seenIds.add(id);
+        currentArticle.id = id;
+        currentArticle.paragraphs = paragraphs;
+        currentChapter.articles.push(currentArticle);
+        currentArticle = null;
+        articleBuffer = [];
+      }
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (!line) continue;
+
+        const artMatch = line.match(/^Чл\.\s*(\d+[а-яА-Я]?)\.\s*(.*)$/);
+        if (artMatch) {
+          flushArticle();
+          const numStr = artMatch[1];
+          currentArticle = { id: normalizeArticleId(numStr), number: `Чл. ${numStr}.`, paragraphs: [] };
+          if (artMatch[2]) {
+            const hasInlineFooter = /Препратки\s+от\s+(?:статии|практики|процедури)/i.test(artMatch[2]);
+            const beforeFooter = hasInlineFooter
+              ? artMatch[2].split(/Препратки\s+от\s+(?:статии|практики|процедури)/i)[0]
+              : artMatch[2];
+            const firstChunk = stripLexUiNoise(beforeFooter);
+            if (firstChunk) articleBuffer.push(firstChunk);
+            if (hasInlineFooter) flushArticle();
+          }
+          continue;
+        }
+
+        const hasLexFooter = /Препратки\s+от\s+(?:статии|практики|процедури)/i.test(line) || /^Бележки$/i.test(line);
+        if (hasLexFooter) {
+          if (currentArticle) {
+            const beforeFooter = line.split(/Препратки\s+от\s+(?:статии|практики|процедури)|^Бележки$/i)[0];
+            const cleaned = stripLexUiNoise(beforeFooter);
+            if (cleaned) articleBuffer.push(cleaned);
+            flushArticle();
+          }
+          continue;
+        }
+
+        if (headingRe.test(line)) {
+          flushArticle();
+          if (currentChapter.articles.length > 0) chapters.push(currentChapter);
+          chapterCounter++;
+          let title = cleanHeadingText(line);
+          const nextLine = (lines[i + 1] || "").trim();
+          if (isLikelyHeadingSubtitle(nextLine)) {
+            title = cleanHeadingText(title.replace(/\.+$/, "") + ". " + nextLine);
+            i++;
+          }
+          currentChapter = { chapterId: "ch-" + chapterCounter, chapterTitle: title, articles: [] };
+          continue;
+        }
+
+        if (currentArticle) articleBuffer.push(line);
+      }
+
+      flushArticle();
+      if (currentChapter.articles.length > 0) chapters.push(currentChapter);
+      return chapters;
+    }
+
+    // =========================================================================
+    // 5. РЕНДЕРИРАНЕ НА ХЕДЪРА, ЛЕНТАТА И КАРТИТЕ
+    // =========================================================================
+    function applyTheme() {
+      document.documentElement.setAttribute("data-theme", state.theme);
+      document.getElementById("themeToggle").textContent = state.theme === "dark" ? "☀️" : "🌙";
+    }
+
+    function updateHeaderAndToolbar() {
+      const activeLaw = getActiveLaw();
+      const catMeta = getCategoryMeta(activeLaw.category);
+      const courts = getCourtsForLaw(activeLaw.id);
+      const hasPractice = hasPracticeForLaw(activeLaw.id);
+
+      const headerTitle = activeLaw.headerTitle || activeLaw.name;
+      document.getElementById("brandTitle").textContent = headerTitle;
+      document.getElementById("brandSubtitle").textContent = `${catMeta.fullLabel} • Професионален правен справочник`;
+      document.title = `${activeLaw.abbr} — Картов изглед`;
+
+      const onlyDecWrap = document.getElementById("onlyWithDecisionsWrap");
+      onlyDecWrap.style.display = hasPractice ? "" : "none";
+      if (courts.length > 0) {
+        document.getElementById("onlyWithDecisionsLabel").textContent = `Само с практика на ${courts.join(", ")}`;
+      } else {
+        document.getElementById("onlyWithDecisionsLabel").textContent = "Само с практика";
+      }
+
+      document.getElementById("openConstModalBtn").textContent = `📜 Текст (${activeLaw.abbr})`;
+      document.getElementById("activeLawPill").textContent = activeLaw.abbr;
+
+      // Любими за текущия закон
+      const favBtn = document.getElementById("favFilterBtn");
+      const favCount = getActiveFavoritesCount();
+      document.getElementById("favCountBadge").textContent = String(favCount);
+      favBtn.classList.toggle("active", state.onlyFavorites);
+      favBtn.setAttribute("aria-pressed", String(state.onlyFavorites));
+
+      updateChaptersButton();
+    }
+
+    function updateChaptersButton() {
+      const btn = document.getElementById("chaptersDrawerBtn");
+      const label = document.getElementById("chaptersBtnLabel");
+      if (state.chapterFilter === "all") {
+        btn.classList.remove("filtered");
+        label.textContent = "Глави";
+      } else {
+        const ch = getActiveChapters().find(c => c.chapterId === state.chapterFilter);
+        btn.classList.add("filtered");
+        label.textContent = ch ? ch.chapterTitle.split(".")[0] : "Глава";
+      }
+    }
+
+    function shortDecisionLabel(dec) {
+      const m = (dec.decision || "").match(/Решение\s*№\s*(\d+).*?(\d{4})\s*г/i);
+      const base = m ? `ТР № ${m[1]}/${m[2]}` : (dec.decision || "").slice(0, 22);
+      const court = dec.court && dec.court !== "КС" ? `${dec.court} • ` : "";
+      return `${court}${base}`;
+    }
+
+    function renderBadgeButton(articleId, dec, idx) {
+      const st = (dec.status || "").toLowerCase();
+      let cls = "ks-badge";
+      if (st.includes("изоставено")) cls += " superseded";
+      else if (st.includes("отклонено")) cls += " dismissed";
+
+      const prefix = st.includes("изоставено") ? "⚠️" : st.includes("отклонено") ? "ℹ️" : "⚖️";
+      const suffix = st.includes("изоставено") ? " (изост.)" : "";
+      return `
+        <button class="${cls}" onclick="openDecisionDrawer('${articleId}', ${idx})" title="${escapeHtml(dec.decision)} (${escapeHtml(dec.caseNumber)})">
+          ${prefix} ${escapeHtml(shortDecisionLabel(dec))}${suffix}
+        </button>
+      `;
+    }
+
+    function buildStarSvg() {
+      return `
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+        </svg>
+      `;
+    }
+
+    function buildArticleCardHtml(article, chapterTitle, isSingleMode) {
+      const activeLaw = getActiveLaw();
+      const decEntry = getDecisionsEntryForArticle(article.id);
+      const decList = decEntry ? decEntry.decisions : [];
+      const noteVal = getNoteForArticle(article.id, activeLaw.id);
+      const hasNote = noteVal.trim().length > 0;
+      const isHighlighted = state.highlightedArticleId === article.id;
+      const isFav = isFavorite(article.id, activeLaw.id);
+
+      const usedIndices = new Set();
+      article.paragraphs.forEach(p => {
+        decList.forEach((d, idx) => {
+          if (matchesParagraph(d.paragraph, p.num)) usedIndices.add(idx);
+        });
+      });
+
+      const headerDecisions = decList.map((d, idx) => ({ d, idx })).filter(item => !usedIndices.has(item.idx));
+
+      const paragraphsHtml = article.paragraphs.map(para => {
+        const paraDecs = decList.map((d, idx) => ({ d, idx })).filter(item => matchesParagraph(item.d.paragraph, para.num));
+        const paraLabel = para.num !== null ? `<span class="para-num">(${para.num})</span>` : "";
+        const badgesHtml = paraDecs.length > 0
+          ? `<span class="decision-badges">${paraDecs.map(item => renderBadgeButton(article.id, item.d, item.idx)).join("")}</span>`
+          : "";
+        return `<p class="paragraph-row">${paraLabel}${escapeHtml(para.text)}${badgesHtml}</p>`;
+      }).join("");
+
+      const animClass = isSingleMode
+        ? (state.animDir === "next" ? "anim-next" : state.animDir === "prev" ? "anim-prev" : "anim-fade")
+        : "";
+
+      const favTitle = isFav
+        ? `Премахни от любими за ${activeLaw.abbr}`
+        : `Добави в любими за ${activeLaw.abbr}`;
+
+      return `
+        <article class="article-card ${isSingleMode ? "single-mode" : ""} ${isHighlighted ? "highlighted" : ""} ${animClass}" id="card-${article.id}">
+          <div>
+            ${isSingleMode ? `<div class="card-chapter-tag">${escapeHtml(chapterTitle)}</div>` : ""}
+            <div class="article-top">
+              <div class="article-title-wrap">
+                <span class="article-title">${escapeHtml(article.number)}</span>
+                ${headerDecisions.length > 0 ? `<span class="decision-badges">${headerDecisions.map(h => renderBadgeButton(article.id, h.d, h.idx)).join("")}</span>` : ""}
+              </div>
+              <div class="article-actions">
+                <button
+                  class="fav-btn ${isFav ? "active" : ""}"
+                  onclick="toggleFavorite('${article.id}', this)"
+                  title="${escapeHtml(favTitle)}"
+                  aria-label="${escapeHtml(favTitle)}"
+                  aria-pressed="${isFav}"
+                >${buildStarSvg()}</button>
+              </div>
+            </div>
+            ${paragraphsHtml}
+          </div>
+
+          <div class="note-area ${hasNote ? "open" : ""}" id="note-box-${article.id}">
+            <textarea
+              placeholder="Работни бележки и препратки към практика (ВКС, ВАС, СЕС, ЕСПЧ)..."
+              oninput="saveNote('${article.id}', this.value)"
+            >${escapeHtml(noteVal)}</textarea>
+          </div>
+        </article>
+      `;
+    }
+
+    function renderStage() {
+      const stage = document.getElementById("cardsStage");
+      const prevArrow = document.getElementById("navArrowPrev");
+      const nextArrow = document.getElementById("navArrowNext");
+      const activeLaw = getActiveLaw();
+
+      document.getElementById("btnViewSingle").classList.toggle("active", state.viewMode === "single");
+      document.getElementById("btnViewList").classList.toggle("active", state.viewMode === "list");
+      updateHeaderAndToolbar();
+
+      if (state.loadingLawId === activeLaw.id) {
+        prevArrow.style.visibility = "hidden";
+        nextArrow.style.visibility = "hidden";
+        stage.innerHTML = `
+          <div class="loading-state anim-fade">
+            <div class="loading-spinner"></div>
+            <p>Зареждане на <strong>${escapeHtml(activeLaw.name)}</strong>...</p>
+          </div>
+        `;
+        return;
+      }
+
+      if (state.loadError) {
+        prevArrow.style.visibility = "hidden";
+        nextArrow.style.visibility = "hidden";
+        stage.innerHTML = `
+          <div class="empty-state anim-fade">
+            <h2>Грешка при зареждане</h2>
+            <p>${escapeHtml(state.loadError)}</p>
+            <button class="action-btn primary" onclick="selectLaw('${activeLaw.id}')">Опитай отново</button>
+          </div>
+        `;
+        return;
+      }
+
+      const deck = getFilteredDeck();
+
+      if (deck.length === 0) {
+        prevArrow.style.visibility = "hidden";
+        nextArrow.style.visibility = "hidden";
+
+        if (state.onlyFavorites && !state.searchQuery.trim() && state.chapterFilter === "all" && !state.onlyWithDecisions) {
+          stage.innerHTML = `
+            <div class="empty-state anim-fade">
+              <h2>Няма любими членове в ${escapeHtml(activeLaw.abbr)}</h2>
+              <p>Кликни върху звездата (☆) в горния десен ъгъл на карта, за да добавиш често използван член към любимите за този закон.</p>
+              <button class="action-btn primary" onclick="resetFilters()">Покажи всички членове</button>
+            </div>
+          `;
+        } else {
+          stage.innerHTML = `
+            <div class="empty-state anim-fade">
+              <h2>Няма намерени членове</h2>
+              <p>Опитай с друга ключова дума или изчисти активните филтри.</p>
+              <button class="action-btn primary" onclick="resetFilters()">Покажи всички членове</button>
+            </div>
+          `;
+        }
+        return;
+      }
+
+      if (state.currentIndex >= deck.length) state.currentIndex = deck.length - 1;
+      if (state.currentIndex < 0) state.currentIndex = 0;
+
+      if (state.viewMode === "single") {
+        const current = deck[state.currentIndex];
+        const remaining = deck.length - 1 - state.currentIndex;
+
+        prevArrow.style.visibility = "visible";
+        nextArrow.style.visibility = "visible";
+        prevArrow.disabled = state.currentIndex === 0;
+        nextArrow.disabled = state.currentIndex === deck.length - 1;
+
+        const prevDisabled = state.currentIndex === 0 ? "disabled" : "";
+        const nextDisabled = state.currentIndex === deck.length - 1 ? "disabled" : "";
+
+        const stackLayer2 = remaining >= 2 ? `<div class="stack-layer stack-layer-2"></div>` : "";
+        const stackLayer1 = remaining >= 1 ? `<div class="stack-layer stack-layer-1"></div>` : "";
+        const stackAnimClass = state.animDir !== "fade" ? "anim-stack" : "";
+        const practiceHint = hasPracticeForLaw(activeLaw.id) ? " • Кликни значка <strong>⚖️</strong> за диспозитива" : "";
+
+        stage.innerHTML = `
+          <div class="card-slot">
+            <div class="card-stack ${stackAnimClass}">
+              ${stackLayer2}
+              ${stackLayer1}
+              ${buildArticleCardHtml(current.article, current.chapterTitle, true)}
+            </div>
+          </div>
+
+          <div class="mobile-carousel-nav">
+            <button class="mobile-nav-btn" onclick="prevCard()" ${prevDisabled}>← Предишен</button>
+            <button class="mobile-nav-btn" onclick="nextCard()" ${nextDisabled}>Следващ →</button>
+          </div>
+
+          <div class="keyboard-hint">Навигация: стрелките <strong>←</strong> / <strong>→</strong> • <strong>☆</strong> за любими в ${escapeHtml(activeLaw.abbr)}${practiceHint}</div>
+        `;
+      } else {
+        prevArrow.style.visibility = "hidden";
+        nextArrow.style.visibility = "hidden";
+
+        let html = `<div class="list-view anim-fade">`;
+        let lastChapterId = null;
+
+        deck.forEach(item => {
+          if (item.chapterId !== lastChapterId) {
+            html += `<h2 class="chapter-divider">${escapeHtml(item.chapterTitle)}</h2>`;
+            lastChapterId = item.chapterId;
+          }
+          html += buildArticleCardHtml(item.article, item.chapterTitle, false);
+        });
+
+        html += `</div>`;
+        stage.innerHTML = html;
+      }
+
+      state.animDir = "fade";
+    }
+
+    // =========================================================================
+    // 6. НАВИГАЦИЯ, ЛЮБИМИ И СМЯНА НА ЗАКОН
+    // =========================================================================
+    window.setViewMode = function (mode) {
+      if (state.viewMode === mode) return;
+      state.viewMode = mode;
+      state.animDir = "fade";
+      localStorage.setItem(KEYS.VIEW, mode);
+      renderStage();
+    };
+
+    window.prevCard = function () {
+      if (state.currentIndex > 0) {
+        state.currentIndex--;
+        state.animDir = "prev";
+        renderStage();
+      }
+    };
+
+    window.nextCard = function () {
+      const deck = getFilteredDeck();
+      if (state.currentIndex < deck.length - 1) {
+        state.currentIndex++;
+        state.animDir = "next";
+        renderStage();
+      }
+    };
+
+    window.resetFilters = function () {
+      state.chapterFilter = "all";
+      state.searchQuery = "";
+      state.onlyWithDecisions = false;
+      state.onlyFavorites = false;
+      document.getElementById("searchInput").value = "";
+      document.getElementById("onlyWithDecisions").checked = false;
+      state.currentIndex = 0;
+      renderStage();
+    };
+
+    window.toggleFavorite = function (articleId, btnEl) {
+      const activeLaw = getActiveLaw();
+      const lawId = activeLaw.id;
+      const list = [...getFavoritesForLaw(lawId)];
+      const existingIdx = list.indexOf(articleId);
+      let nowFav;
+
+      if (existingIdx >= 0) {
+        list.splice(existingIdx, 1);
+        nowFav = false;
+      } else {
+        list.push(articleId);
+        nowFav = true;
+      }
+
+      state.favoritesByLaw[lawId] = list;
+      localStorage.setItem(KEYS.FAVORITES, JSON.stringify(state.favoritesByLaw));
+
+      if (state.onlyFavorites) {
+        renderStage();
+        return;
+      }
+
+      if (btnEl) {
+        const title = nowFav
+          ? `Премахни от любими за ${activeLaw.abbr}`
+          : `Добави в любими за ${activeLaw.abbr}`;
+        btnEl.classList.toggle("active", nowFav);
+        btnEl.classList.remove("pop");
+        void btnEl.offsetWidth;
+        if (nowFav) btnEl.classList.add("pop");
+        btnEl.title = title;
+        btnEl.setAttribute("aria-label", title);
+        btnEl.setAttribute("aria-pressed", String(nowFav));
+      }
+
+      updateHeaderAndToolbar();
+    };
+
+    window.toggleOnlyFavorites = function () {
+      state.onlyFavorites = !state.onlyFavorites;
+      state.currentIndex = 0;
+      state.animDir = "fade";
+      renderStage();
+    };
+
+    window.showFavoritesFromDrawer = function () {
+      state.chapterFilter = "all";
+      state.onlyFavorites = true;
+      state.currentIndex = 0;
+      state.animDir = "fade";
+      closeSideDrawer();
+      renderStage();
+    };
+
+    window.selectChapter = function (chapterId) {
+      state.chapterFilter = chapterId;
+      state.onlyFavorites = false;
+      state.currentIndex = 0;
+      state.animDir = "fade";
+      closeSideDrawer();
+      renderStage();
+    };
+
+    window.jumpToArticle = function (articleId) {
+      let deck = getFilteredDeck();
+      let idx = deck.findIndex(item => item.article.id === articleId);
+
+      if (idx === -1) {
+        resetFilters();
+        deck = getFilteredDeck();
+        idx = deck.findIndex(item => item.article.id === articleId);
+      }
+
+      if (idx === -1) return;
+
+      state.highlightedArticleId = articleId;
+
+      if (state.viewMode === "single") {
+        state.animDir = idx > state.currentIndex ? "next" : idx < state.currentIndex ? "prev" : "fade";
+        state.currentIndex = idx;
+        renderStage();
+      } else {
+        renderStage();
+        const card = document.getElementById(`card-${articleId}`);
+        if (card) card.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+
+      setTimeout(() => {
+        state.highlightedArticleId = null;
+        const card = document.getElementById(`card-${articleId}`);
+        if (card) card.classList.remove("highlighted");
+      }, 1800);
+    };
+
+    // =========================================================================
+    // 7. СТРАНИЧНА ЛЕНТА (ЛЯВА ЗА ЗАКОНИ, ДЯСНА ЗА ГЛАВИ И РЕШЕНИЯ)
+    // =========================================================================
+    function showSideDrawer(innerHtml, side = "right") {
+      const drawer = document.getElementById("sideDrawer");
+      const backdrop = document.getElementById("drawerBackdrop");
+      const wantLeft = side === "left";
+      const isCurrentlyLeft = drawer.classList.contains("left");
+
+      if (!drawer.classList.contains("open") && wantLeft !== isCurrentlyLeft) {
+        drawer.style.transition = "none";
+        drawer.classList.toggle("left", wantLeft);
+        void drawer.offsetWidth;
+        drawer.style.transition = "";
+      } else {
+        drawer.classList.toggle("left", wantLeft);
+      }
+
+      drawer.innerHTML = innerHtml;
+      drawer.scrollTop = 0;
+      drawer.setAttribute("aria-hidden", "false");
+      backdrop.classList.add("open");
+      drawer.classList.add("open");
+      document.body.style.overflow = "hidden";
+    }
+
+    window.closeSideDrawer = function () {
+      const drawer = document.getElementById("sideDrawer");
+      const backdrop = document.getElementById("drawerBackdrop");
+      drawer.classList.remove("open");
+      backdrop.classList.remove("open");
+      drawer.setAttribute("aria-hidden", "true");
+      document.body.style.overflow = "";
+    };
+
+    function renderLawsDrawerContent() {
+      const activeLaw = getActiveLaw();
+      const catMeta = getCategoryMeta(state.drawerLawCategory);
+      const allLaws = getAllLaws();
+
+      const tabsHtml = LAW_CATEGORIES.map(cat => {
+        const count = allLaws.filter(l => l.category === cat.id).length;
+        const isActive = state.drawerLawCategory === cat.id;
+        return `
+          <button class="category-tab ${isActive ? "active" : ""}" onclick="switchLawCategory('${cat.id}')" role="tab" aria-selected="${isActive}">
+            <span>${escapeHtml(cat.label)}</span>
+            <span class="category-tab-count">${count} закона</span>
+          </button>
+        `;
+      }).join("");
+
+      const categoryLaws = allLaws.filter(l => l.category === state.drawerLawCategory);
+      const lawsHtml = categoryLaws.map(law => {
+        const inMemory = isLawInMemory(law.id);
+        const isActive = law.id === activeLaw.id;
+        const artCount = countArticlesInLaw(law.id);
+        const decCount = countDecisionsInLaw(law.id);
+        const courts = getCourtsForLaw(law.id);
+        const favCount = getFavoritesForLaw(law.id).length;
+
+        const metaParts = [];
+        if (artCount > 0) metaParts.push(`${artCount} чл.`);
+        if (decCount > 0) {
+          metaParts.push(`${decCount} реш.${courts.length > 0 ? ` (${courts.join(", ")})` : ""}`);
+        }
+        if (favCount > 0) metaParts.push(`★ ${favCount} любими`);
+
+        const badgeLabel = isActive ? "Активен" : "Отвори";
+        const copyJsonBtn = DEV_MODE && inMemory
+          ? `<button class="law-copy-btn dev-only" onclick="copyLawJson('${law.id}', event, this)" title="Копирай ${escapeHtml(law.abbr)} като JSON" aria-label="Копирай ${escapeHtml(law.abbr)} като JSON">{ }</button>`
+          : "";
+        const deleteBtn = DEV_MODE && law.isCustom
+          ? `<button class="law-delete-btn dev-only" onclick="deleteCustomLaw('${law.id}', event)" title="Изтрий ${escapeHtml(law.abbr)}" aria-label="Изтрий ${escapeHtml(law.abbr)}">🗑</button>`
+          : "";
+
+        return `
+          <div class="law-item-row">
+            <button class="law-item ${isActive ? "active" : ""}" onclick="selectLaw('${law.id}')">
+              <div class="law-item-main">
+                <span class="law-short-badge">${escapeHtml(law.abbr)}</span>
+                <div class="law-item-info">
+                  <div class="law-item-title">${escapeHtml(law.name)}</div>
+                  <div class="law-item-meta">${escapeHtml(metaParts.join(" • "))}</div>
+                </div>
+              </div>
+              <span class="law-status-badge">${badgeLabel}</span>
+            </button>
+            ${copyJsonBtn}
+            ${deleteBtn}
+          </div>
+        `;
+      }).join("");
+
+      return `
+        <div class="drawer-header">
+          <div>
+            <div class="decision-meta">Законодателна уредба</div>
+            <h2 style="font-size:1.22rem;">Избор на нормативен акт</h2>
+          </div>
+          <button class="drawer-close-btn" onclick="closeSideDrawer()" title="Затвори (Esc)">✕</button>
+        </div>
+
+        <div class="category-tabs" role="tablist" aria-label="Правни отрасли">
+          ${tabsHtml}
+        </div>
+
+        <p class="drawer-section-note">${escapeHtml(catMeta.description)}</p>
+
+        <div class="laws-list">
+          ${lawsHtml}
+        </div>
+
+        <button class="add-law-drawer-btn dev-only" onclick="openAddLawModal('${catMeta.id}')">
+          + Добави нов закон в ${escapeHtml(catMeta.label)}
+        </button>
+      `;
+    }
+
+    window.openLawsDrawer = function (initialCategory) {
+      state.drawerLawCategory = initialCategory || getActiveLaw().category;
+      showSideDrawer(renderLawsDrawerContent(), "left");
+    };
+
+    window.switchLawCategory = function (catId) {
+      if (state.drawerLawCategory === catId) return;
+      state.drawerLawCategory = catId;
+      const drawer = document.getElementById("sideDrawer");
+      drawer.innerHTML = renderLawsDrawerContent();
+      drawer.scrollTop = 0;
+    };
+
+    window.selectLaw = function (lawId) {
+      const law = getLawById(lawId);
+      const switching = state.activeLawId !== law.id;
+
+      state.activeLawId = law.id;
+      localStorage.setItem(KEYS.ACTIVE_LAW, law.id);
+      state.drawerLawCategory = law.category;
+      state.loadError = null;
+
+      if (switching) {
+        state.chapterFilter = "all";
+        state.searchQuery = "";
+        state.onlyWithDecisions = false;
+        state.onlyFavorites = false;
+        state.currentIndex = 0;
+        state.animDir = "fade";
+        document.getElementById("searchInput").value = "";
+        document.getElementById("onlyWithDecisions").checked = false;
+        history.replaceState(null, "", `#law=${encodeURIComponent(law.id)}`);
+      }
+
+      closeSideDrawer();
+
+      if (isLawInMemory(law.id)) {
+        // Увери се, че и практиката е заредена, ако има такава в манифеста
+        const pendingPractice = getPracticeEntriesForLaw(law.id).some(p => !window.PRACTICE_REGISTRY[p.id]);
+        if (!pendingPractice) {
+          state.loadingLawId = null;
+          renderStage();
+          return Promise.resolve();
+        }
+      }
+
+      state.loadingLawId = law.id;
+      renderStage();
+
+      return ensureLawLoaded(law.id)
+        .then(() => {
+          if (state.activeLawId === law.id) {
+            state.loadingLawId = null;
+            state.loadError = null;
+            renderStage();
+          }
+        })
+        .catch(err => {
+          if (state.activeLawId === law.id) {
+            state.loadingLawId = null;
+            state.loadError = err.message || "Неуспешно зареждане на нормативния акт.";
+            renderStage();
+          }
+        });
+    };
+
+    window.copyLawJson = function (lawId, event, btnEl) {
+      event.stopPropagation();
+      const law = getLawById(lawId);
+      const chapters = getChaptersForLaw(lawId);
+      if (!chapters || chapters.length === 0) return;
+      copyTextToClipboard(JSON.stringify(chapters, null, 2)).then(() => {
+        if (btnEl) {
+          btnEl.classList.add("copied");
+          flashButtonLabel(btnEl, "✓", 1800);
+          clearTimeout(btnEl._copiedClsTimer);
+          btnEl._copiedClsTimer = setTimeout(() => btnEl.classList.remove("copied"), 1800);
+        }
+      }).catch(() => {
+        alert(`Неуспешно копиране на ${law.abbr}.`);
+      });
+    };
+
+    window.deleteCustomLaw = function (lawId, event) {
+      event.stopPropagation();
+      const law = state.customLaws.find(l => l.id === lawId);
+      if (!law) return;
+      if (!confirm(`Да бъде ли премахнат „${law.name} (${law.abbr})“?`)) return;
+
+      state.customLaws = state.customLaws.filter(l => l.id !== lawId);
+      delete state.lawChaptersOverrides[lawId];
+      delete state.lawDecisionsOverrides[lawId];
+      delete state.notesByLaw[lawId];
+      delete state.favoritesByLaw[lawId];
+
+      localStorage.setItem(KEYS.CUSTOM_LAWS, JSON.stringify(state.customLaws));
+      localStorage.setItem(KEYS.LAW_CHAPTERS, JSON.stringify(state.lawChaptersOverrides));
+      localStorage.setItem(KEYS.LAW_DECISIONS, JSON.stringify(state.lawDecisionsOverrides));
+      localStorage.setItem(KEYS.NOTES_BY_LAW, JSON.stringify(state.notesByLaw));
+      localStorage.setItem(KEYS.FAVORITES, JSON.stringify(state.favoritesByLaw));
+
+      if (state.activeLawId === lawId) {
+        selectLaw("krb");
+      }
+
+      document.getElementById("sideDrawer").innerHTML = renderLawsDrawerContent();
+    };
+
+    // Дясна странична лента: Глави от текущия закон
+    window.openChaptersDrawer = function () {
+      const activeLaw = getActiveLaw();
+      const chapters = getActiveChapters();
+      const totalArticles = chapters.reduce((acc, ch) => acc + ch.articles.length, 0);
+      const favSet = new Set(getFavoritesForLaw(activeLaw.id));
+      const totalFavs = getActiveFavoritesCount();
+      const hasPractice = hasPracticeForLaw(activeLaw.id);
+
+      const favShortcutHtml = `
+        <button class="chapter-item fav-shortcut ${state.onlyFavorites ? "active" : ""}" onclick="showFavoritesFromDrawer()">
+          <div>
+            <div class="chapter-item-title">★ Любими членове (${escapeHtml(activeLaw.abbr)})</div>
+            <div class="chapter-item-meta">Често използвани разпоредби само за този закон</div>
+          </div>
+          <span class="chapter-item-badge">${totalFavs} чл.</span>
+        </button>
+      `;
+
+      const chaptersHtml = chapters.map(ch => {
+        const count = ch.articles.length;
+        const firstArt = count > 0 ? ch.articles[0].number.replace(/\.$/, "") : "";
+        const lastArt = count > 1 ? ch.articles[count - 1].number.replace(/\.$/, "") : "";
+        const rangeStr = lastArt ? `${firstArt} – ${lastArt}` : firstArt;
+
+        const metaParts = [rangeStr];
+        if (hasPractice) {
+          const decCount = ch.articles.reduce((sum, a) => {
+            const entry = getDecisionsEntryForArticle(a.id);
+            return sum + (entry ? entry.decisions.length : 0);
+          }, 0);
+          if (decCount > 0) metaParts.push(`${decCount} решения`);
+        }
+
+        const chFavCount = ch.articles.reduce((sum, a) => sum + (favSet.has(a.id) ? 1 : 0), 0);
+        const favMeta = chFavCount > 0 ? ` • <span class="chapter-fav-inline">★ ${chFavCount}</span>` : "";
+
+        const isActive = !state.onlyFavorites && state.chapterFilter === ch.chapterId;
+
+        return `
+          <button class="chapter-item ${isActive ? "active" : ""}" onclick="selectChapter('${ch.chapterId}')">
+            <div>
+              <div class="chapter-item-title">${escapeHtml(ch.chapterTitle)}</div>
+              <div class="chapter-item-meta">${escapeHtml(metaParts.join(" • "))}${favMeta}</div>
+            </div>
+            <span class="chapter-item-badge">${count} чл.</span>
+          </button>
+        `;
+      }).join("");
+
+      showSideDrawer(`
+        <div class="drawer-header">
+          <div>
+            <div class="decision-meta">${escapeHtml(activeLaw.name)}</div>
+            <h2 style="font-size:1.22rem;">Глави от нормативната уредба</h2>
+          </div>
+          <button class="drawer-close-btn" onclick="closeSideDrawer()" title="Затвори (Esc)">✕</button>
+        </div>
+
+        <div class="chapters-list">
+          ${favShortcutHtml}
+          <button class="chapter-item ${!state.onlyFavorites && state.chapterFilter === "all" ? "active" : ""}" onclick="selectChapter('all')">
+            <div>
+              <div class="chapter-item-title">Всички глави</div>
+              <div class="chapter-item-meta">Пълен списък на разпоредбите</div>
+            </div>
+            <span class="chapter-item-badge">${totalArticles} чл.</span>
+          </button>
+          ${chaptersHtml}
+        </div>
+      `, "right");
+    };
+
+    // Дясна странична лента: Съдебна практика / Тълкувателно решение
+    window.openDecisionDrawer = function (articleId, decisionIndex) {
+      const activeLaw = getActiveLaw();
+      const artEntry = getDecisionsEntryForArticle(articleId);
+      const dec = artEntry ? artEntry.decisions[decisionIndex] : null;
+      if (!dec) return;
+
+      history.replaceState(null, "", `#law=${encodeURIComponent(activeLaw.id)}&art=${encodeURIComponent(articleId)}&dec=${decisionIndex}`);
+
+      const linked = getAllLinkedArticlesForDecision(dec.decision, dec.caseNumber, dec.court);
+      const st = (dec.status || "действащо").toLowerCase();
+      const statusCls = st.includes("изоставено") ? "status-pill superseded"
+        : st.includes("отклонено") ? "status-pill dismissed" : "status-pill";
+      const paraLabel = dec.paragraph ? `, ${dec.paragraph}` : "";
+      const courtTag = dec.court ? ` • ${dec.court}` : "";
+      const metaLabel = dec.practiceTitle
+        ? `${dec.practiceTitle}${courtTag}`
+        : `Съдебна практика (${activeLaw.abbr})${courtTag}`;
+
+      showSideDrawer(`
+        <div class="drawer-header">
+          <div>
+            <div class="decision-meta">${escapeHtml(metaLabel)}</div>
+            <h2 style="font-size:1.22rem; line-height:1.3;">${escapeHtml(dec.decision)}</h2>
+            <div class="case-sub">
+              <span><strong>Дело:</strong> ${escapeHtml(dec.caseNumber)}</span>
+              <span>•</span>
+              <span><strong>Норма:</strong> ${escapeHtml(artEntry.article)}${escapeHtml(paraLabel)}</span>
+              <span class="${statusCls}">${escapeHtml(dec.status || "действащо")}</span>
+            </div>
+          </div>
+          <button class="drawer-close-btn" onclick="closeSideDrawer()" title="Затвори (Esc)">✕</button>
+        </div>
+
+        <div class="section-box">
+          <h3>Диспозитив / Основно тълкуване (${escapeHtml(artEntry.article)}${escapeHtml(paraLabel)})</h3>
+          <div class="ruling-box">${escapeHtml(dec.ruling)}</div>
+        </div>
+
+        <div class="section-box" style="margin-bottom:0;">
+          <h3>Всички засегнати разпоредби от това решение</h3>
+          <div class="related-chips">
+            ${linked.map(item => {
+        const pStr = item.paragraph ? `, ${item.paragraph}` : "";
+        return `
+                <button class="article-chip" onclick="closeSideDrawer(); jumpToArticle('${item.articleId}');">
+                  ${escapeHtml(item.article)}${escapeHtml(pStr)}
+                </button>
+              `;
+      }).join("")}
+          </div>
+        </div>
+      `, "right");
+    };
+
+    function copyTextToClipboard(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(text).catch(() => fallbackCopyText(text));
+      }
+      return fallbackCopyText(text);
+    }
+
+    function fallbackCopyText(text) {
+      return new Promise((resolve, reject) => {
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          const ok = document.execCommand("copy");
+          document.body.removeChild(ta);
+          ok ? resolve() : reject(new Error("Копирането не успя."));
+        } catch (err) {
+          reject(err);
+        }
+      });
+    }
+
+    function flashButtonLabel(btn, tempText, duration = 2000) {
+      if (!btn) return;
+      const orig = btn.dataset.origLabel || btn.textContent;
+      btn.dataset.origLabel = orig;
+      btn.textContent = tempText;
+      clearTimeout(btn._flashTimer);
+      btn._flashTimer = setTimeout(() => { btn.textContent = orig; }, duration);
+    }
+
+    window.copyCitation = function (articleId, decisionIndex) {
+      const activeLaw = getActiveLaw();
+      const artEntry = getDecisionsEntryForArticle(articleId);
+      const dec = artEntry?.decisions[decisionIndex];
+      if (!dec) return;
+      const pStr = dec.paragraph ? `, ${dec.paragraph}` : "";
+      const courtLabel = dec.court === "КС"
+        ? " на Конституционния съд на РБ"
+        : dec.court ? ` (${dec.court})` : "";
+      const text = `${dec.decision} по ${dec.caseNumber}${courtLabel} (относно ${artEntry.article}${pStr} ${activeLaw.abbr})`;
+      copyTextToClipboard(text).then(() => {
+        flashButtonLabel(document.getElementById("copyCitationBtn"), "✓ Копирано", 1800);
+      });
+    };
+
+    window.copyDeepLink = function () {
+      copyTextToClipboard(window.location.href).then(() => {
+        flashButtonLabel(document.getElementById("copyLinkBtn"), "✓ Копиран линк", 1800);
+      });
+    };
+
+    window.toggleNote = function (articleId) {
+      const box = document.getElementById(`note-box-${articleId}`);
+      if (box) {
+        box.classList.toggle("open");
+        if (box.classList.contains("open")) box.querySelector("textarea").focus();
+      }
+    };
+
+    window.saveNote = function (articleId, text) {
+      setNoteForArticle(articleId, text);
+    };
+
+    // =========================================================================
+    // 8. МОДАЛИ (DEV_MODE)
+    // =========================================================================
+    window.openImportLawModal = function (lawId) {
+      const targetLaw = getLawById(lawId || getActiveLaw().id);
+      state.importTargetLawId = targetLaw.id;
+
+      const loaded = isLawInMemory(targetLaw.id);
+      const artCount = loaded ? countArticlesInLaw(targetLaw.id) : 0;
+
+      document.getElementById("constModalTitle").textContent = `📜 ${loaded ? "Текст / JSON" : "Импорт на текст"}: ${targetLaw.name} (${targetLaw.abbr})`;
+      document.getElementById("constModalDesc").innerHTML = loaded
+        ? `<strong>${escapeHtml(targetLaw.name)}</strong> е зареден (${artCount} чл.). Натисни <strong>„{ } Копирай като JSON“</strong>, за да копираш данните му, или постави нов консолидиран текст.`
+        : `Постави актуалния консолидиран текст на <strong>${escapeHtml(targetLaw.name)}</strong> (от <strong>lex.bg</strong> или <strong>parliament.bg</strong>).`;
+
+      const input = document.getElementById("constRawInput");
+      input.value = "";
+      input.placeholder = loaded
+        ? `Законът е зареден (${artCount} чл.) — натисни „{ } Копирай като JSON“ или постави нов текст...`
+        : "Постави тук целия текст на нормативния акт...";
+
+      document.getElementById("resetConstBtn").style.display = targetLaw.file ? "" : "none";
+      document.getElementById("constModal").classList.add("open");
+    };
+
+    window.openAddLawModal = function (categoryId) {
+      closeSideDrawer();
+      document.getElementById("newLawCategory").value = categoryId || state.drawerLawCategory || "pp";
+      document.getElementById("newLawShort").value = "";
+      document.getElementById("newLawName").value = "";
+      document.getElementById("newLawRawText").value = "";
+      document.getElementById("addLawModal").classList.add("open");
+      setTimeout(() => document.getElementById("newLawShort").focus(), 60);
+    };
+
+    window.closeModal = function (id) {
+      document.getElementById(id).classList.remove("open");
+    };
+
+    window.handleBackdropClick = function (e, id) {
+      if (e.target.id === id) closeModal(id);
+    };
+
+    function getParsedChaptersForExport(rawText, lawName, existingChapters) {
+      const trimmed = (rawText || "").trim();
+      if (trimmed) {
+        const parsed = parseLawText(trimmed, (lawName || "НОРМАТИВЕН АКТ").toUpperCase());
+        const total = parsed.reduce((acc, ch) => acc + ch.articles.length, 0);
+        if (total === 0) {
+          alert("Не бяха разпознати членове (увери се, че започват с 'Чл. 1.').");
+          return null;
+        }
+        return { data: parsed, count: total };
+      }
+      if (Array.isArray(existingChapters) && existingChapters.length > 0) {
+        const total = existingChapters.reduce((acc, ch) => acc + (ch.articles ? ch.articles.length : 0), 0);
+        if (total > 0) return { data: existingChapters, count: total };
+      }
+      alert("Моля, постави текста на закона в полето, за да бъде конвертиран.");
+      return null;
+    }
+
+    // Клавиатурна навигация
+    document.addEventListener("keydown", e => {
+      const drawerOpen = document.getElementById("sideDrawer").classList.contains("open");
+      if (e.key === "Escape") {
+        if (drawerOpen) closeSideDrawer();
+        document.querySelectorAll(".modal-overlay.open").forEach(m => m.classList.remove("open"));
+        return;
+      }
+      if (drawerOpen || document.querySelector(".modal-overlay.open")) return;
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+
+      if (state.viewMode === "single") {
+        if (e.key === "ArrowLeft") prevCard();
+        if (e.key === "ArrowRight") nextCard();
+      }
+    });
+
+    // Контроли в хедъра
+    document.getElementById("quickJumpInput").addEventListener("keydown", e => {
+      if (e.key === "Enter") {
+        const val = e.target.value.trim();
+        if (val) jumpToArticle(normalizeArticleId(val));
+      }
+    });
+
+    document.getElementById("searchInput").addEventListener("input", e => {
+      state.searchQuery = e.target.value;
+      state.currentIndex = 0;
+      renderStage();
+    });
+
+    document.getElementById("onlyWithDecisions").addEventListener("change", e => {
+      state.onlyWithDecisions = e.target.checked;
+      state.currentIndex = 0;
+      renderStage();
+    });
+
+    document.getElementById("themeToggle").addEventListener("click", () => {
+      state.theme = state.theme === "light" ? "dark" : "light";
+      localStorage.setItem(KEYS.THEME, state.theme);
+      applyTheme();
+    });
+
+    // DEV_MODE събития
+    document.getElementById("openConstModalBtn").addEventListener("click", () => {
+      openImportLawModal(getActiveLaw().id);
+    });
+
+    document.getElementById("parseConstBtn").addEventListener("click", () => {
+      const targetLaw = getLawById(state.importTargetLawId);
+      const raw = document.getElementById("constRawInput").value.trim();
+      if (!raw) return alert(`Моля, постави текста на ${targetLaw.abbr}.`);
+
+      const parsed = parseLawText(raw, targetLaw.name.toUpperCase());
+      const total = parsed.reduce((acc, ch) => acc + ch.articles.length, 0);
+      if (total === 0) return alert("Не бяха разпознати членове (увери се, че започват с 'Чл. 1.').");
+
+      setChaptersForLaw(targetLaw.id, parsed);
+      state.activeLawId = targetLaw.id;
+      localStorage.setItem(KEYS.ACTIVE_LAW, targetLaw.id);
+      state.drawerLawCategory = targetLaw.category;
+      state.chapterFilter = "all";
+      state.onlyFavorites = false;
+      state.onlyWithDecisions = false;
+      state.searchQuery = "";
+      document.getElementById("searchInput").value = "";
+      document.getElementById("onlyWithDecisions").checked = false;
+      state.currentIndex = 0;
+
+      renderStage();
+      closeModal("constModal");
+      alert(`Успешно парсирани ${parsed.length} глави/раздела и ${total} члена за ${targetLaw.abbr}!`);
+    });
+
+    document.getElementById("copyConstJsonBtn").addEventListener("click", (e) => {
+      const targetLaw = getLawById(state.importTargetLawId);
+      const raw = document.getElementById("constRawInput").value;
+      const result = getParsedChaptersForExport(raw, targetLaw.name, getChaptersForLaw(targetLaw.id));
+      if (!result) return;
+      copyTextToClipboard(JSON.stringify(result.data, null, 2)).then(() => {
+        flashButtonLabel(e.currentTarget, `✓ Копирано JSON (${result.count} чл.)`);
+      });
+    });
+
+    document.getElementById("copyConstJsBtn").addEventListener("click", (e) => {
+      const targetLaw = getLawById(state.importTargetLawId);
+      const raw = document.getElementById("constRawInput").value;
+      const result = getParsedChaptersForExport(raw, targetLaw.name, getChaptersForLaw(targetLaw.id));
+      if (!result) return;
+      const payload = {
+        meta: { id: targetLaw.id, abbr: targetLaw.abbr, category: targetLaw.category, name: targetLaw.name },
+        chapters: result.data
+      };
+      const out = `window.registerLaw(${JSON.stringify(targetLaw.id)}, ${JSON.stringify(payload, null, 2)});`;
+      copyTextToClipboard(out).then(() => {
+        flashButtonLabel(e.currentTarget, `✓ Копирано JS (${result.count} чл.)`);
+      });
+    });
+
+    document.getElementById("copyNewLawJsonBtn").addEventListener("click", (e) => {
+      const name = document.getElementById("newLawName").value.trim() || "НОРМАТИВЕН АКТ";
+      const raw = document.getElementById("newLawRawText").value;
+      const result = getParsedChaptersForExport(raw, name, null);
+      if (!result) return;
+      copyTextToClipboard(JSON.stringify(result.data, null, 2)).then(() => {
+        flashButtonLabel(e.currentTarget, `✓ Копирано JSON (${result.count} чл.)`);
+      });
+    });
+
+    document.getElementById("resetConstBtn").addEventListener("click", () => {
+      const targetLaw = getLawById(state.importTargetLawId);
+      if (targetLaw.id === "krb") {
+        localStorage.removeItem(KEYS.CONST);
+        state.krbConstOverride = null;
+      } else {
+        delete state.lawChaptersOverrides[targetLaw.id];
+        localStorage.setItem(KEYS.LAW_CHAPTERS, JSON.stringify(state.lawChaptersOverrides));
+      }
+      state.chapterFilter = "all";
+      state.currentIndex = 0;
+      renderStage();
+      closeModal("constModal");
+    });
+
+    document.getElementById("saveNewLawBtn").addEventListener("click", () => {
+      const category = document.getElementById("newLawCategory").value;
+      const abbr = document.getElementById("newLawShort").value.trim().toUpperCase();
+      const name = document.getElementById("newLawName").value.trim();
+      const rawText = document.getElementById("newLawRawText").value.trim();
+
+      if (!abbr || !name) {
+        return alert("Моля, въведи съкращение и пълно наименование на закона.");
+      }
+
+      const newId = "custom-" + Date.now().toString(36);
+      const newLaw = { id: newId, category, abbr, name, isCustom: true };
+
+      if (rawText) {
+        const parsed = parseLawText(rawText, name.toUpperCase());
+        const total = parsed.reduce((acc, ch) => acc + ch.articles.length, 0);
+        if (total === 0) {
+          return alert("В поставения текст не бяха разпознати членове (увери се, че започват с 'Чл. 1.').");
+        }
+        state.lawChaptersOverrides[newId] = parsed;
+        localStorage.setItem(KEYS.LAW_CHAPTERS, JSON.stringify(state.lawChaptersOverrides));
+      }
+
+      state.customLaws.push(newLaw);
+      localStorage.setItem(KEYS.CUSTOM_LAWS, JSON.stringify(state.customLaws));
+      closeModal("addLawModal");
+      rawText ? selectLaw(newId) : openLawsDrawer(category);
+    });
+
+    document.getElementById("openDecModalBtn").addEventListener("click", () => {
+      const activeLaw = getActiveLaw();
+      document.getElementById("decModalTitle").textContent = `⚖️ JSON с решения (${activeLaw.abbr})`;
+      document.getElementById("decModalDesc").textContent =
+        `Постави генерирания JSON код с решения за ${activeLaw.name} (запазва се локално за този закон).`;
+      document.getElementById("resetDecBtn").style.display = activeLaw.id === "krb" ? "" : "none";
+      document.getElementById("decRawInput").value = JSON.stringify(getActiveDecisions(), null, 2);
+      document.getElementById("decModal").classList.add("open");
+    });
+
+    document.getElementById("saveDecBtn").addEventListener("click", () => {
+      try {
+        const activeLaw = getActiveLaw();
+        const parsed = JSON.parse(document.getElementById("decRawInput").value);
+        if (!parsed.articles || !Array.isArray(parsed.articles)) {
+          throw new Error("Липсва масив 'articles'.");
+        }
+        setDecisionsForLaw(activeLaw.id, parsed);
+        renderStage();
+        closeModal("decModal");
+      } catch (err) {
+        alert("Грешка в JSON синтаксиса: " + err.message);
+      }
+    });
+
+    document.getElementById("resetDecBtn").addEventListener("click", () => {
+      localStorage.removeItem(KEYS.DECISIONS);
+      state.krbDecisionsOverride = null;
+      renderStage();
+      closeModal("decModal");
+    });
+
+    // Експорт на бележки и любими за текущия закон
+    document.getElementById("exportNotesBtn").addEventListener("click", () => {
+      const activeLaw = getActiveLaw();
+      const payload = {
+        law: activeLaw.abbr,
+        lawId: activeLaw.id,
+        exportedAt: new Date().toISOString(),
+        favorites: getFavoritesForLaw(activeLaw.id),
+        notes: getNotesMapForLaw(activeLaw.id)
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const safeName = activeLaw.id.replace(/[^a-z0-9-]/gi, "-");
+      a.href = url;
+      a.download = `${safeName}-belezhki-lyubimi-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // Deep link и първоначално зареждане
+    async function initApp() {
+      document.body.classList.toggle("dev-mode", DEV_MODE);
+      applyTheme();
+
+      const hash = window.location.hash.replace(/^#/, "");
+      const params = hash ? new URLSearchParams(hash) : new URLSearchParams();
+      const hashLaw = params.get("law");
+      const hashArt = params.get("art");
+      const hashDec = params.get("dec");
+
+      const initialLawId = (hashLaw && getAllLaws().some(l => l.id === hashLaw))
+        ? hashLaw
+        : state.activeLawId;
+
+      await selectLaw(initialLawId);
+
+      if (hashArt) {
+        jumpToArticle(hashArt);
+        if (hashDec !== null) openDecisionDrawer(hashArt, Number(hashDec));
+      }
+    }
+
+    initApp();
+  </script>
+</body>
+
+</html>
